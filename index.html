@@ -436,7 +436,7 @@
         <header class="app-header">
             <div class="app-badge">✨ Julafton kl. 15:00 ✨</div>
             <h1 class="app-title">🎄 Kalle Anka-Bingo 2026 🦆</h1>
-            <p class="app-subtitle">Klicka på rutorna för att vända dem när något händer i soffan. Få fem i rad för bingo!</p>
+            <p class="app-subtitle">Klicka på rutorna för att vända dem när något händer i soffan. Få fem i rad för fyrverkerier!</p>
         </header>
 
         <section class="controls-bar" aria-label="Spelkontroller">
@@ -725,13 +725,18 @@
             btnClear.addEventListener("click", clearMarks);
             btnContinue.addEventListener("click", function () {
                 modalEl.classList.remove("show");
+                stopFireworks();
             });
             btnModalNew.addEventListener("click", function () {
                 modalEl.classList.remove("show");
+                stopFireworks();
                 generateNewBoard();
             });
             modalEl.addEventListener("click", function (e) {
-                if (e.target === modalEl) modalEl.classList.remove("show");
+                if (e.target === modalEl) {
+                    modalEl.classList.remove("show");
+                    stopFireworks();
+                }
             });
 
             // === 6. SNÖFALL I BAKGRUNDEN ===
@@ -843,6 +848,15 @@
                     fwRunning = true;
                     animateFireworks();
                 }
+            }
+
+            function stopFireworks() {
+                fwSpawnEndTime = 0;
+                fwNextLaunch = 0;
+                rockets = [];
+                sparks = [];
+                fwRunning = false;
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
             }
 
             function animateFireworks() {
