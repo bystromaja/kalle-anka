@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalle Anka-Bingo 2026</title>
+    <style>
+        /* === 1. GRUNDVARIABLER & DESIGNTOKENS === */
+        :root {
+            --bg-top: #5e0d10;
+            --bg-bottom: #2c0406;
+            --cream: #fffaf0;
+            --cream-border: #e6d5b8;
+            --green-top: #1e523a;
+            --green-bottom: #0e2e1f;
+            --gold: #d4af37;
+            --gold-light: #f3d266;
+            --text-dark: #2c1810;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            min-height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(160deg, var(--bg-top) 0%, #3d0709 50%, var(--bg-bottom) 100%);
+            color: var(--cream);
+            overflow-x: hidden;
+        }
+
+        /* === 2. BAKGRUND: SNÖ & FYRVERKERI-CANVAS === */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* === 3. HUVUDCONTAINER (alltid synlig ovanpå snöfallet) === */
+        .app-container {
+            position: relative;
+            z-index: 10;
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 20px 12px 36px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* === 4. HEADER === */
+        .app-header {
+            text-align: center;
+            margin-bottom: 16px;
+            padding: 0 8px;
+        }
+
+        .app-badge {
+            display: inline-block;
+            background: rgba(212, 175, 55, 0.16);
+            border: 1px solid rgba(243, 210, 102, 0.5);
+            color: var(--gold-light);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 4px 12px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+
+        .app-title {
+            font-size: clamp(1.7rem, 5vw, 2.6rem);
+            font-weight: 900;
+            color: var(--gold-light);
+            text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+            letter-spacing: 0.02em;
+            line-height: 1.15;
+            margin-bottom: 6px;
+        }
+
+        .app-subtitle {
+            font-size: clamp(0.88rem, 2.6vw, 1rem);
+            color: rgba(255, 250, 240, 0.9);
+            max-width: 520px;
+            margin: 0 auto;
+        }
+
+        /* === 5. STATUS & KONTROLLKNAPPAR === */
+        .controls-bar {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .score-pill {
+            background: rgba(0, 0, 0, 0.32);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            color: var(--cream);
+            font-size: 0.88rem;
+            font-weight: 700;
+            padding: 8px 14px;
+            border-radius: 999px;
+        }
+
+        .score-pill span {
+            color: var(--gold-light);
+        }
+
+        .action-btn {
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 700;
+            padding: 9px 16px;
+            border-radius: 999px;
+            border: none;
+            transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .action-btn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.08);
+        }
+
+        .action-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .btn-new {
+            background: linear-gradient(135deg, var(--gold-light), var(--gold));
+            color: var(--text-dark);
+        }
+
+        .btn-clear {
+            background: rgba(255, 250, 240, 0.14);
+            color: var(--cream);
+            border: 1px solid rgba(255, 250, 240, 0.4);
+        }
+
+        /* === 6. B-I-N-G-O KOLUMNRUBRIKER === */
+        .board-wrapper {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.25);
+            border: 2px solid rgba(212, 175, 55, 0.55);
+            border-radius: 18px;
+            padding: 10px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+
+        .bingo-headers {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .bingo-letter {
+            text-align: center;
+            font-size: clamp(1.15rem, 3.8vw, 1.7rem);
+            font-weight: 900;
+            color: var(--gold-light);
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+            padding: 4px 0;
+            background: rgba(14, 46, 31, 0.72);
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            border-radius: 10px;
+        }
+
+        /* === 7. 5x5 BINGOBRICKA MED STABIL 3D-FLIP === */
+        .bingo-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            width: 100%;
+        }
+
+        .bingo-cell {
+            background: transparent;
+            border: none;
+            padding: 0;
+            margin: 0;
+            cursor: pointer;
+            perspective: 900px;
+            aspect-ratio: 1 / 1;
+            min-height: 76px;
+            font-family: inherit;
+            display: block;
+            width: 100%;
+            outline: none;
+        }
+
+        .bingo-cell:focus-visible .card-front,
+        .bingo-cell:focus-visible .card-back {
+            outline: 3px solid var(--gold-light);
+            outline-offset: 2px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            -webkit-transform-style: preserve-3d;
+            transition: transform 0.52s cubic-bezier(0.22, 0.88, 0.36, 1.15);
+            border-radius: 10px;
+        }
+
+        .bingo-cell.is-flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 6px 5px;
+            overflow: hidden;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Framsida (gräddvitt julkort) */
+        .card-front {
+            background: linear-gradient(180deg, #fffdf8 0%, #f7ebd4 100%);
+            color: var(--text-dark);
+            border: 2px solid var(--cream-border);
+            transform: rotateY(0deg);
+        }
+
+        .bingo-cell:hover .card-front {
+            border-color: var(--gold);
+        }
+
+        .cell-text {
+            font-size: clamp(0.6rem, 1.9vw, 0.82rem);
+            font-weight: 700;
+            line-height: 1.22;
+            word-break: break-word;
+            hyphens: auto;
+        }
+
+        .free-tag {
+            font-size: clamp(0.65rem, 1.9vw, 0.78rem);
+            font-weight: 900;
+            color: #9b2226;
+            letter-spacing: 0.05em;
+            margin-bottom: 2px;
+        }
+
+        /* Baksida (grangrön med guldbock) */
+        .card-back {
+            background: linear-gradient(145deg, var(--green-top) 0%, var(--green-bottom) 100%);
+            color: var(--cream);
+            border: 2px solid var(--gold);
+            transform: rotateY(180deg);
+        }
+
+        .back-check {
+            font-size: clamp(1.3rem, 4.2vw, 2.1rem);
+            line-height: 1;
+            color: var(--gold-light);
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+            margin-bottom: 3px;
+        }
+
+        .back-text {
+            font-size: clamp(0.54rem, 1.55vw, 0.68rem);
+            line-height: 1.15;
+            color: rgba(255, 250, 240, 0.88);
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+        }
+
+        /* Markering av vinnande rutor med pulserande guldglöd */
+        @keyframes winPulse {
+            0%, 100% {
+                border-color: #fff3b0;
+                box-shadow: 0 0 12px rgba(243, 210, 102, 0.8), inset 0 0 10px rgba(212, 175, 55, 0.35);
+            }
+            50% {
+                border-color: #ffffff;
+                box-shadow: 0 0 24px rgba(255, 232, 130, 1), 0 0 8px rgba(212, 175, 55, 0.9), inset 0 0 16px rgba(255, 243, 176, 0.55);
+            }
+        }
+
+        .bingo-cell.winning-cell .card-back {
+            animation: winPulse 1.3s ease-in-out infinite;
+        }
+
+        /* === 8. FOOTER === */
+        .app-footer {
+            margin-top: 18px;
+            text-align: center;
+            font-size: 0.78rem;
+            color: rgba(255, 250, 240, 0.7);
+            line-height: 1.5;
+        }
+
+        /* === 9. BINGO-POPUP (MODAL) === */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 3, 4, 0.72);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 90;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-box {
+            background: linear-gradient(160deg, #fffdf8 0%, #f5e6c8 100%);
+            color: var(--text-dark);
+            border: 3px solid var(--gold);
+            border-radius: 20px;
+            max-width: 420px;
+            width: 100%;
+            padding: 26px 22px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+
+        .modal-emoji {
+            font-size: 2.6rem;
+            margin-bottom: 8px;
+        }
+
+        .modal-title {
+            font-size: 1.7rem;
+            font-weight: 900;
+            color: #7a1116;
+            margin-bottom: 8px;
+        }
+
+        .modal-desc {
+            font-size: 0.96rem;
+            line-height: 1.45;
+            margin-bottom: 18px;
+            color: #3e2723;
+        }
+
+        .modal-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-continue {
+            background: linear-gradient(135deg, var(--green-top), var(--green-bottom));
+            color: var(--cream);
+            border: 2px solid var(--gold);
+        }
+
+        /* Mobiljustering */
+        @media (max-width: 520px) {
+            .app-container {
+                padding: 14px 6px 28px;
+            }
+            .board-wrapper {
+                padding: 6px;
+                border-radius: 14px;
+            }
+            .bingo-headers, .bingo-grid {
+                gap: 4px;
+            }
+            .bingo-cell {
+                min-height: 66px;
+                aspect-ratio: auto;
+                height: 78px;
+            }
+            .card-face {
+                padding: 4px 3px;
+                border-radius: 8px;
+            }
+            .cell-text {
+                font-size: 0.56rem;
+                line-height: 1.16;
+            }
+            .back-text {
+                font-size: 0.48rem;
+                -webkit-line-clamp: 2;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Animerat snöfall i bakgrunden -->
+    <canvas id="snow-canvas"></canvas>
+    <!-- Fyrverkerier vid BINGO -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Allt huvudinnehåll ovanpå snöfallet -->
+    <main class="app-container">
+        <header class="app-header">
+            <div class="app-badge">✨ Julafton kl. 15:00 ✨</div>
+            <h1 class="app-title">🎄 Kalle Anka-Bingo 2026 🦆</h1>
+            <p class="app-subtitle">Klicka på rutorna för att vända dem när något händer i soffan. Få fem i rad för bingo!</p>
+        </header>
+
+        <section class="controls-bar" aria-label="Spelkontroller">
+            <div class="score-pill">Kryssade: <span id="marked-count">1</span> / 25</div>
+            <div class="score-pill">Bingo-rader: <span id="bingo-count">0</span></div>
+            <button type="button" class="action-btn btn-new" id="btn-new">Ny bricka 🎲</button>
+            <button type="button" class="action-btn btn-clear" id="btn-clear">Rensa kryss</button>
+        </section>
+
+        <section class="board-wrapper" aria-label="Bingobricka">
+            <div class="bingo-headers" aria-hidden="true">
+                <div class="bingo-letter">B</div>
+                <div class="bingo-letter">I</div>
+                <div class="bingo-letter">N</div>
+                <div class="bingo-letter">G</div>
+                <div class="bingo-letter">O</div>
+            </div>
+            <div class="bingo-grid" id="bingo-grid"></div>
+        </section>
+
+        <footer class="app-footer">
+            Dina vända rutor sparas automatiskt i mobilen/webbläsaren.<br>
+            God Jul önskar Kalle, Långben &amp; Tjuren Ferdinand!
+        </footer>
+    </main>
+
+    <!-- BINGO-popup -->
+    <div class="modal-overlay" id="bingo-modal" role="dialog" aria-modal="true" aria-labelledby="bingo-modal-title">
+        <div class="modal-box">
+            <div class="modal-emoji">🎆🎄🎉</div>
+            <h2 class="modal-title" id="bingo-modal-title">BINGO! GOD JUL!</h2>
+            <p class="modal-desc" id="bingo-modal-desc">
+                Du fick fem i rad! Ropa ut det i vardagsrummet och njut av julfriden!
+            </p>
+            <div class="modal-actions">
+                <button type="button" class="action-btn btn-continue" id="btn-continue">Fortsätt spela ✨</button>
+                <button type="button" class="action-btn btn-new" id="btn-modal-new">Skapa ny bricka 🎲</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            // === 1. ALLA 36 ROLIGA SVENSKA BINGORUTOR ===
+            const BINGO_PROMPTS = [
+                'Någon klagar på att "det var bättre förr" innan ens första skämtet i Kalle',
+                '"Har de klippt bort den scenen?!" (även om den inte klippts bort)',
+                'Du sitter och drömmer tillbaka till ^Faust^ julfest...',
+                'Minst en person somnar i soffan men vaknar tvärt och säger "jag lyssnar!"',
+                'Någon tar en "strategisk" paus i köket exakt när Kalle börjar',
+                'Någon klagar på att det är för lite snö utomhus',
+                'En vuxen klagar på att de yngre sitter med mobilerna (och tar sen upp sin egen)',
+                'Du tar initiativet till ännu en julsnaps!',
+                'Någon harklar sig eller lägger en klassisk morfar-nysning mitt i en tyst scen',
+                'Någon imiterar mössen i Askungen med obehagligt ljus röst',
+                '"Sån där färg skulle man ha!"',
+                '"Öh, öh, öh, ha den äran!"',
+                '"ÅH NEJ, det är Baloo!"',
+                'Någon säger "Det är Robin Hood jag vill ha!" minst två gånger',
+                'Någon hyschar hela rummet trots att alla sett klippet 34 gånger',
+                'Någon smyger iväg för att slå i de sista julklapparna',
+                'Allt julgodis tar slut innan andra julhälsningen',
+                'Den äldsta släktingen frågar om en scen är utbytt av AI',
+                'Någon imiterar kockarna från Lady & Luffsen',
+                'Någon nynnar "Ara-papa-papa-papa-par-i-a!" och tappar takten helt',
+                'Någon klagar på årets julvärd inom 30 sekunder efter att hen dyker upp',
+                '"Arne Weise var mycket bättre"',
+                'Någon tar en citrus för att dämpa mättnaden',
+                'Det klagas på censur när dockan saknas',
+                'Någon ber alla samlas för en gruppbild till Facebook',
+                'Önska en MYCKET GOD JUL till Herr allsmäktige ordförande',
+                '"När jag var liten var det här enda gången man fick se tecknat"',
+                'Någon lägger en helt onödig politisk kommentar mitt i Piff & Puff',
+                'En gamling kollar på en video med alldeles för hög volym',
+                '"Nu börjar man bli lite rund under fötterna"',
+                'Farsan (eller valfri icke-tomte) smiter ut och köper tidningen',
+                'Någon påminner om att "nu kommer din favoritdel!" till fel person',
+                'Någon frågar "Är det tomten som kommer nu eller är det efter?"',
+                '"Har jag berättat om den gången..." Svaret är ja, varje år under samma scen',
+                'Julskinkan bränns',
+                'De vuxna bryr sig märkbart mer om Kalle Anka än barnen'
+            ];
+
+            const FREE_TEXT = "Din favoritscen spelas!";
+            const STORAGE_KEY = "kalle_anka_bingo_state_v5";
+
+            const WINNING_LINES = [
+                // Rader
+                [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
+                // Kolumner
+                [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
+                // Diagonaler
+                [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]
+            ];
+
+            // === 2. SPELTILLSTÅND ===
+            let board = [];
+            let marked = [];
+            let completedLines = [];
+
+            // === 3. DOM-ELEMENT ===
+            const gridEl = document.getElementById("bingo-grid");
+            const markedCountEl = document.getElementById("marked-count");
+            const bingoCountEl = document.getElementById("bingo-count");
+            const btnNew = document.getElementById("btn-new");
+            const btnClear = document.getElementById("btn-clear");
+            const modalEl = document.getElementById("bingo-modal");
+            const modalDescEl = document.getElementById("bingo-modal-desc");
+            const btnContinue = document.getElementById("btn-continue");
+            const btnModalNew = document.getElementById("btn-modal-new");
+
+            // === 4. HJÄLPFUNKTIONER ===
+            function shuffle(arr) {
+                const copy = arr.slice();
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const tmp = copy[i];
+                    copy[i] = copy[j];
+                    copy[j] = tmp;
+                }
+                return copy;
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        board: board,
+                        marked: marked,
+                        completedLines: completedLines
+                    }));
+                } catch (err) {
+                    // Ignorera om localStorage är blockerat
+                }
+            }
+
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return false;
+                    const data = JSON.parse(raw);
+                    if (!Array.isArray(data.board) || data.board.length !== 25) return false;
+                    if (!Array.isArray(data.marked) || data.marked.length !== 25) return false;
+                    board = data.board;
+                    marked = data.marked;
+                    completedLines = Array.isArray(data.completedLines) ? data.completedLines : [];
+                    return true;
+                } catch (err) {
+                    return false;
+                }
+            }
+
+            function generateNewBoard() {
+                const picked = shuffle(BINGO_PROMPTS).slice(0, 24);
+                board = [];
+                marked = [];
+                for (let i = 0; i < 25; i++) {
+                    if (i === 12) {
+                        board.push(FREE_TEXT);
+                        marked.push(true); // Gratisrutan börjar vänd
+                    } else {
+                        board.push(picked.pop());
+                        marked.push(false);
+                    }
+                }
+                completedLines = [];
+                saveState();
+                renderBoard();
+            }
+
+            function clearMarks() {
+                for (let i = 0; i < 25; i++) {
+                    marked[i] = (i === 12);
+                }
+                completedLines = [];
+                saveState();
+                renderBoard();
+            }
+
+            function checkWins(celebrate) {
+                const currentLines = [];
+                const winningIndices = new Set();
+
+                for (let i = 0; i < WINNING_LINES.length; i++) {
+                    const line = WINNING_LINES[i];
+                    if (line.every(function (idx) { return marked[idx]; })) {
+                        currentLines.push(i);
+                        line.forEach(function (idx) { winningIndices.add(idx); });
+                    }
+                }
+
+                const hasNew = currentLines.some(function (idx) {
+                    return completedLines.indexOf(idx) === -1;
+                });
+
+                completedLines = currentLines;
+                bingoCountEl.textContent = String(currentLines.length);
+
+                const cells = gridEl.querySelectorAll(".bingo-cell");
+                cells.forEach(function (cell, idx) {
+                    if (winningIndices.has(idx)) {
+                        cell.classList.add("winning-cell");
+                    } else {
+                        cell.classList.remove("winning-cell");
+                    }
+                });
+
+                if (celebrate && hasNew) {
+                    const n = currentLines.length;
+                    modalDescEl.textContent = n === 1
+                        ? "Du fick fem i rad! Ropa ut det i vardagsrummet och njut av julfriden!"
+                        : "Otroligt! Du har nu hela " + n + " rader med BINGO! God Jul!";
+                    modalEl.classList.add("show");
+                    launchFireworksShow(5500);
+                }
+            }
+
+            function updateStats() {
+                const total = marked.filter(Boolean).length;
+                markedCountEl.textContent = String(total);
+            }
+
+            function renderBoard() {
+                gridEl.innerHTML = "";
+                for (let i = 0; i < 25; i++) {
+                    const isFree = (i === 12);
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "bingo-cell" + (marked[i] ? " is-flipped" : "");
+                    btn.setAttribute("aria-pressed", marked[i] ? "true" : "false");
+                    btn.setAttribute("aria-label", (isFree ? "Gratisruta: " : "") + board[i]);
+
+                    const inner = document.createElement("div");
+                    inner.className = "card-inner";
+
+                    // Framsida
+                    const front = document.createElement("div");
+                    front.className = "card-face card-front";
+                    if (isFree) {
+                        const tag = document.createElement("div");
+                        tag.className = "free-tag";
+                        tag.textContent = "GRATIS!";
+                        front.appendChild(tag);
+                    }
+                    const fText = document.createElement("span");
+                    fText.className = "cell-text";
+                    fText.textContent = board[i];
+                    front.appendChild(fText);
+
+                    // Baksida
+                    const back = document.createElement("div");
+                    back.className = "card-face card-back";
+                    const check = document.createElement("div");
+                    check.className = "back-check";
+                    check.textContent = isFree ? "⭐" : "✓";
+                    const bText = document.createElement("span");
+                    bText.className = "back-text";
+                    bText.textContent = board[i];
+                    back.appendChild(check);
+                    back.appendChild(bText);
+
+                    inner.appendChild(front);
+                    inner.appendChild(back);
+                    btn.appendChild(inner);
+
+                    btn.addEventListener("click", (function (index, buttonEl) {
+                        return function () {
+                            marked[index] = !marked[index];
+                            buttonEl.classList.toggle("is-flipped", marked[index]);
+                            buttonEl.setAttribute("aria-pressed", marked[index] ? "true" : "false");
+                            updateStats();
+                            checkWins(true);
+                            saveState();
+                        };
+                    })(i, btn));
+
+                    gridEl.appendChild(btn);
+                }
+                updateStats();
+                checkWins(false);
+            }
+
+            // === 5. KNAPPAR & MODAL ===
+            btnNew.addEventListener("click", generateNewBoard);
+            btnClear.addEventListener("click", clearMarks);
+            btnContinue.addEventListener("click", function () {
+                modalEl.classList.remove("show");
+            });
+            btnModalNew.addEventListener("click", function () {
+                modalEl.classList.remove("show");
+                generateNewBoard();
+            });
+            modalEl.addEventListener("click", function (e) {
+                if (e.target === modalEl) modalEl.classList.remove("show");
+            });
+
+            // === 6. SNÖFALL I BAKGRUNDEN ===
+            const snowCanvas = document.getElementById("snow-canvas");
+            const snowCtx = snowCanvas.getContext("2d");
+            let flakes = [];
+
+            function resizeSnow() {
+                snowCanvas.width = window.innerWidth;
+                snowCanvas.height = window.innerHeight;
+            }
+
+            function initSnow() {
+                resizeSnow();
+                flakes = [];
+                const count = Math.min(70, Math.floor(window.innerWidth / 16));
+                for (let i = 0; i < count; i++) {
+                    flakes.push({
+                        x: Math.random() * snowCanvas.width,
+                        y: Math.random() * snowCanvas.height,
+                        r: Math.random() * 2.5 + 1,
+                        vy: Math.random() * 0.9 + 0.35,
+                        vx: (Math.random() - 0.5) * 0.5,
+                        o: Math.random() * 0.55 + 0.25
+                    });
+                }
+            }
+
+            function animateSnow() {
+                snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    f.y += f.vy;
+                    f.x += f.vx;
+                    if (f.y > snowCanvas.height + 5) {
+                        f.y = -5;
+                        f.x = Math.random() * snowCanvas.width;
+                    }
+                    if (f.x > snowCanvas.width + 5) f.x = -5;
+                    if (f.x < -5) f.x = snowCanvas.width + 5;
+
+                    snowCtx.beginPath();
+                    snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    snowCtx.fillStyle = "rgba(255, 250, 240, " + f.o + ")";
+                    snowCtx.fill();
+                }
+                requestAnimationFrame(animateSnow);
+            }
+
+            // === 7. FYRVERKERISHOW VID BINGO (HTML5 Canvas) ===
+            const fwCanvas = document.getElementById("confetti-canvas");
+            const fwCtx = fwCanvas.getContext("2d");
+            const FW_COLORS = ["#f3d266", "#d4af37", "#e63946", "#ffffff", "#2d6a4f", "#f7e7ce"];
+            let rockets = [];
+            let sparks = [];
+            let fwRunning = false;
+            let fwSpawnEndTime = 0;
+            let fwNextLaunch = 0;
+
+            function resizeFireworks() {
+                fwCanvas.width = window.innerWidth;
+                fwCanvas.height = window.innerHeight;
+            }
+
+            function spawnRocket() {
+                const w = fwCanvas.width || window.innerWidth;
+                const h = fwCanvas.height || window.innerHeight;
+                rockets.push({
+                    x: w * (0.12 + Math.random() * 0.76),
+                    y: h + 10,
+                    vx: (Math.random() - 0.5) * 2.8,
+                    vy: -(Math.random() * 4.5 + h * 0.011 + 5),
+                    targetY: h * (0.12 + Math.random() * 0.36),
+                    color: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)],
+                    trail: []
+                });
+            }
+
+            function explodeRocket(x, y, primaryColor) {
+                const count = 48 + Math.floor(Math.random() * 34);
+                const useDualColor = Math.random() > 0.35;
+                const secondaryColor = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+                    const speed = Math.random() * 4.8 + 1.4;
+                    sparks.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        color: (useDualColor && i % 2 === 0) ? secondaryColor : primaryColor,
+                        size: Math.random() * 2.6 + 1.2,
+                        alpha: 1,
+                        decay: Math.random() * 0.014 + 0.01
+                    });
+                }
+            }
+
+            function launchFireworksShow(durationMs) {
+                resizeFireworks();
+                const now = performance.now();
+                fwSpawnEndTime = Math.max(fwSpawnEndTime, now + (durationMs || 5500));
+                spawnRocket();
+                spawnRocket();
+                fwNextLaunch = now + 260;
+
+                if (!fwRunning) {
+                    fwRunning = true;
+                    animateFireworks();
+                }
+            }
+
+            function animateFireworks() {
+                const now = performance.now();
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+
+                if (now < fwSpawnEndTime && now >= fwNextLaunch) {
+                    spawnRocket();
+                    if (Math.random() > 0.45) spawnRocket();
+                    fwNextLaunch = now + 280 + Math.random() * 340;
+                }
+
+                for (let i = rockets.length - 1; i >= 0; i--) {
+                    const r = rockets[i];
+                    r.trail.push({ x: r.x, y: r.y });
+                    if (r.trail.length > 7) r.trail.shift();
+
+                    r.x += r.vx;
+                    r.y += r.vy;
+                    r.vy += 0.14;
+
+                    for (let t = 0; t < r.trail.length; t++) {
+                        const pt = r.trail[t];
+                        const ratio = (t + 1) / r.trail.length;
+                        fwCtx.beginPath();
+                        fwCtx.arc(pt.x, pt.y, ratio * 2.4, 0, Math.PI * 2);
+                        fwCtx.fillStyle = "rgba(255, 240, 190, " + (ratio * 0.65) + ")";
+                        fwCtx.fill();
+                    }
+
+                    fwCtx.beginPath();
+                    fwCtx.arc(r.x, r.y, 3, 0, Math.PI * 2);
+                    fwCtx.fillStyle = r.color;
+                    fwCtx.fill();
+
+                    if (r.y <= r.targetY || r.vy >= -0.5) {
+                        explodeRocket(r.x, r.y, r.color);
+                        rockets.splice(i, 1);
+                    }
+                }
+
+                for (let i = sparks.length - 1; i >= 0; i--) {
+                    const s = sparks[i];
+                    s.vx *= 0.985;
+                    s.vy = s.vy * 0.985 + 0.065;
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    s.alpha -= s.decay;
+
+                    if (s.alpha <= 0.02) {
+                        sparks.splice(i, 1);
+                        continue;
+                    }
+
+                    fwCtx.save();
+                    fwCtx.globalAlpha = s.alpha;
+                    fwCtx.beginPath();
+                    fwCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                    fwCtx.fillStyle = s.color;
+                    fwCtx.fill();
+                    fwCtx.restore();
+                }
+
+                if (rockets.length > 0 || sparks.length > 0 || now < fwSpawnEndTime) {
+                    requestAnimationFrame(animateFireworks);
+                } else {
+                    fwRunning = false;
+                    fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+                }
+            }
+
+            // === 8. STARTA APPEN ===
+            window.addEventListener("resize", function () {
+                resizeSnow();
+                resizeFireworks();
+            });
+
+            if (!loadState()) {
+                generateNewBoard();
+            } else {
+                renderBoard();
+            }
+            initSnow();
+            animateSnow();
+            resizeFireworks();
+        })();
+    </script>
+</body>
+</html>
